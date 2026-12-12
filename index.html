@@ -1017,10 +1017,16 @@
                     <h3 class="font-extrabold text-base text-slate-800">ניקיון בית הכנסת (צילום חי)</h3>
                     <p class="text-xs text-slate-500">יש לצלם תמונה או סרטון ישירות מהמצלמה (ללא בחירה מגלריה):</p>
                 </div>
-                <label class="block w-full py-4 px-3 rounded-2xl bg-blue-50 border-2 border-dashed border-blue-300 text-blue-900 font-extrabold text-xs text-center cursor-pointer">
-                    📷 צלם תמונה / סרטון ניקיון בית כנסת
-                    <input type="file" accept="image/*,video/*" capture="environment" onchange="handleLiveMediaCapture(this, 'synagogue-capture-status')" class="hidden">
-                </label>
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="col-span-2 block py-3.5 px-3 rounded-2xl bg-blue-50 border-2 border-dashed border-blue-300 text-blue-900 font-extrabold text-xs text-center cursor-pointer active:scale-95 transition">
+                        📷 צלם תמונה מהמצלמה
+                        <input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleLiveMediaCapture(this, 'synagogue-capture-status')" class="sr-only">
+                    </label>
+                    <label class="block py-3.5 px-2 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 text-slate-800 font-extrabold text-xs text-center cursor-pointer active:scale-95 transition">
+                        🎥 סרטון
+                        <input type="file" accept="video/*" capture="environment" onclick="this.value=null" onchange="handleLiveMediaCapture(this, 'synagogue-capture-status')" class="sr-only">
+                    </label>
+                </div>
                 <p id="synagogue-capture-status" class="text-xs font-bold text-emerald-700 hidden"></p>
 
                 <hr class="border-slate-100">
@@ -1166,6 +1172,13 @@
                 <div>
                     <label class="block text-[10px] font-bold text-slate-600 mb-0.5">תיאור התקלה</label>
                     <input id="bf-desc-input" type="text" placeholder="פרט את מהות התקלה..." class="w-full rounded-xl border border-slate-200 p-2 text-xs font-bold">
+                </div>
+                <div>
+                    <label class="block w-full py-2.5 px-3 rounded-xl bg-rose-50 border-2 border-dashed border-rose-300 text-rose-900 font-black text-xs text-center cursor-pointer active:scale-95 transition">
+                        📷 צלם תמונה של התקלה (רשות)
+                        <input id="bf-photo-input" type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleBuildingFaultPhoto(this)" class="sr-only">
+                    </label>
+                    <p id="bf-photo-status" class="text-[11px] font-bold text-emerald-700 mt-1 hidden"></p>
                 </div>
                 <button type="button" onclick="submitBuildingFault()" class="w-full py-3 rounded-xl kfir-gradient text-white font-black text-xs shadow-lg active:scale-95 transition">
                     שלח דיווח תקלת בינוי למנהלים
@@ -1994,6 +2007,22 @@
                     </div>
                 </div>
 
+                <!-- התנהגות כפתור חזור ויציאה מהאפליקציה -->
+                <div id="settings-back-exit-box" class="bg-blue-50/70 rounded-2xl p-3.5 border border-blue-200 space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-black text-blue-950 flex items-center gap-1.5">
+                            <span>⬅️</span>
+                            <span>כפתור "חזור" ויציאה מהאפליקציה</span>
+                        </div>
+                        <span id="settings-exit-mode-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-900">לחיצה כפולה</span>
+                    </div>
+                    <p class="text-[11px] text-blue-900 font-bold">כפתור חזור מחזיר אותך למסך הקודם במקום לצאת. בחר מה יקרה בלחיצה על חזור מהמסך הראשי:</p>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" id="exit-mode-btn-double" onclick="setAppExitMode('double')" class="py-2 px-2 rounded-xl border font-black text-[11px] transition">🔁 לחיצה כפולה ליציאה</button>
+                        <button type="button" id="exit-mode-btn-confirm" onclick="setAppExitMode('confirm')" class="py-2 px-2 rounded-xl border font-black text-[11px] transition">❓ שאל "האם לצאת?"</button>
+                    </div>
+                </div>
+
                 <!-- פתיחה עם טביעת אצבע (לכל המשתמשים לאחר כניסה ראשונית) -->
                 <div id="settings-biometric-box" class="bg-indigo-50/70 rounded-2xl p-3.5 border border-indigo-200 space-y-2 text-xs">
                     <div class="flex items-center justify-between gap-2">
@@ -2346,6 +2375,21 @@
 
             <div class="p-3 bg-slate-50 border-t border-slate-200">
                 <button type="button" onclick="closeModal('mehadrin-kashrut-modal')" class="w-full py-2.5 rounded-xl kfir-gradient text-white font-black text-xs shadow">סגור רשימה</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- מודאל אישור יציאה מהאפליקציה -->
+    <div id="exit-confirm-modal" class="hidden fixed inset-0 z-[9500] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-3xl shadow-2xl overflow-hidden border border-blue-200 p-5 space-y-4 text-center">
+            <div class="w-12 h-12 rounded-2xl kfir-gradient text-amber-300 flex items-center justify-center text-2xl mx-auto shadow">🚪</div>
+            <div class="space-y-1">
+                <h3 class="font-black text-base text-slate-900">יציאה מהאפליקציה</h3>
+                <p class="text-xs font-bold text-slate-600">האם לצאת מאפליקציית רבנות בא"ח כפיר?</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="closeModal('exit-confirm-modal')" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">הישאר</button>
+                <button type="button" onclick="confirmAppExit()" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow">כן, צא</button>
             </div>
         </div>
     </div>
@@ -4216,10 +4260,173 @@
             if (el) el.classList.add('hidden');
         }
 
-        function showScreen(screenId) {
+        var APP_EXIT_MODE_KEY = 'rabanut_exit_mode_v1';
+        var currentScreenId = 'screen-home';
+        var screenHistoryStack = ['screen-home'];
+        var lastBackPressAt = 0;
+        var exitConfirmAllowed = false;
+        var pendingBuildingFaultMediaName = '';
+
+        var SCREEN_PARENT_MAP = {
+            'screen-kaveret-inspection': 'screen-camp-dashboard',
+            'screen-taach-inspection': 'screen-camp-dashboard',
+            'screen-torah': 'screen-camp-dashboard',
+            'screen-kitchenettes': 'screen-camp-dashboard',
+            'screen-treklinim': 'screen-camp-dashboard',
+            'screen-synagogue-cleaning': 'screen-camp-dashboard',
+            'screen-checklist': 'screen-camp-dashboard',
+            'screen-tapash': 'screen-camp-dashboard',
+            'screen-friday-checklist': 'screen-camp-dashboard',
+            'screen-weekly-quiz': 'screen-camp-dashboard',
+            'screen-building-faults': 'screen-camp-dashboard',
+            'screen-mezuzah-request': 'screen-camp-dashboard',
+            'screen-camp-dashboard': 'screen-camp-select',
+            'screen-camp-select': 'screen-home',
+            'screen-commanders': 'screen-home',
+            'screen-warehouses': 'screen-home',
+            'screen-soldier-info': 'screen-home',
+            'screen-reminders': 'screen-home',
+            'screen-settings': 'screen-home'
+        };
+
+        function handleBuildingFaultPhoto(input) {
+            if (input && input.files && input.files[0]) {
+                pendingBuildingFaultMediaName = input.files[0].name;
+                var st = document.getElementById('bf-photo-status');
+                if (st) {
+                    st.textContent = '✔️ צולמה תמונה: ' + pendingBuildingFaultMediaName;
+                    st.classList.remove('hidden');
+                }
+                showToast('תמונת התקלה צורפה בהצלחה');
+            }
+        }
+
+        function getAppExitMode() {
+            try {
+                var v = localStorage.getItem(APP_EXIT_MODE_KEY);
+                return (v === 'confirm') ? 'confirm' : 'double';
+            } catch (e) { return 'double'; }
+        }
+
+        function setAppExitMode(mode) {
+            var m = (mode === 'confirm') ? 'confirm' : 'double';
+            try { localStorage.setItem(APP_EXIT_MODE_KEY, m); } catch (e) {}
+            refreshExitModeSettingsUI();
+            showToast(m === 'confirm' ? 'הוגדר: שאל "האם לצאת?"' : 'הוגדר: לחיצה כפולה ליציאה');
+        }
+
+        function refreshExitModeSettingsUI() {
+            var m = getAppExitMode();
+            var badge = document.getElementById('settings-exit-mode-badge');
+            var btnD = document.getElementById('exit-mode-btn-double');
+            var btnC = document.getElementById('exit-mode-btn-confirm');
+            if (badge) badge.textContent = m === 'confirm' ? 'שאל האם לצאת' : 'לחיצה כפולה';
+            if (btnD) {
+                btnD.className = 'py-2 px-2 rounded-xl border font-black text-[11px] transition ' +
+                    (m === 'double' ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200');
+            }
+            if (btnC) {
+                btnC.className = 'py-2 px-2 rounded-xl border font-black text-[11px] transition ' +
+                    (m === 'confirm' ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200');
+            }
+        }
+
+        function confirmAppExit() {
+            exitConfirmAllowed = true;
+            closeModal('exit-confirm-modal');
+            try { history.go(-2); } catch (e) {
+                try { window.close(); } catch (e2) {}
+            }
+        }
+
+        function pushGuardHistoryState(screenName) {
+            try {
+                if (typeof history !== 'undefined' && history.pushState) {
+                    history.pushState({ rabanutGuard: true, screen: screenName || currentScreenId }, '');
+                }
+            } catch (e) {}
+        }
+
+        function initBackNavigation() {
+            if (typeof window === 'undefined' || typeof history === 'undefined') return;
+            try {
+                history.replaceState({ rabanutBase: true, screen: 'screen-home' }, '');
+                history.pushState({ rabanutGuard: true, screen: 'screen-home' }, '');
+            } catch (e) {}
+
+            window.addEventListener('popstate', function() {
+                if (exitConfirmAllowed) return;
+
+                var exitModal = document.getElementById('exit-confirm-modal');
+                if (exitModal && !exitModal.classList.contains('hidden')) {
+                    closeModal('exit-confirm-modal');
+                    pushGuardHistoryState(currentScreenId);
+                    return;
+                }
+
+                // Close any open modal first
+                var openModals = Array.prototype.slice.call(document.querySelectorAll('.fixed.inset-0')).filter(function(el) {
+                    return el.id !== 'login-gate' && el.id !== 'toast-box' && el.id !== 'exit-confirm-modal' && !el.classList.contains('hidden');
+                });
+                if (openModals.length > 0) {
+                    openModals[openModals.length - 1].classList.add('hidden');
+                    pushGuardHistoryState(currentScreenId);
+                    return;
+                }
+
+                // Navigate back within app screens
+                if (currentScreenId && currentScreenId !== 'screen-home') {
+                    if (screenHistoryStack.length > 0 && screenHistoryStack[screenHistoryStack.length - 1] === currentScreenId) {
+                        screenHistoryStack.pop();
+                    }
+                    var prevScreen = screenHistoryStack.length > 0
+                        ? screenHistoryStack[screenHistoryStack.length - 1]
+                        : (SCREEN_PARENT_MAP[currentScreenId] || 'screen-home');
+                    if (prevScreen === currentScreenId) prevScreen = SCREEN_PARENT_MAP[currentScreenId] || 'screen-home';
+                    showScreen(prevScreen, { fromPopState: true });
+                    if (prevScreen === 'screen-home') {
+                        updateHomeScores();
+                        updatePendingBannersForUser();
+                        pushGuardHistoryState('screen-home');
+                    }
+                    return;
+                }
+
+                // Already on screen-home: apply user exit mode
+                var mode = getAppExitMode();
+                if (mode === 'confirm') {
+                    pushGuardHistoryState('screen-home');
+                    if (exitModal) exitModal.classList.remove('hidden');
+                } else {
+                    var now = Date.now();
+                    if (now - lastBackPressAt < 2200) {
+                        exitConfirmAllowed = true;
+                        try { history.back(); } catch (e) {}
+                    } else {
+                        lastBackPressAt = now;
+                        pushGuardHistoryState('screen-home');
+                        showToast('לחץ שוב "אחורה" ליציאה מהאפליקציה');
+                    }
+                }
+            });
+        }
+
+        function showScreen(screenId, opts) {
             if ((screenId === 'screen-commanders' || screenId === 'screen-warehouses' || screenId === 'screen-taach-inspection') && !hasCommanderAccess()) {
                 showToast('אין הרשאה לצפייה במסך זה');
                 return;
+            }
+            var prevId = currentScreenId;
+            currentScreenId = screenId;
+            if (!(opts && opts.fromPopState)) {
+                if (screenId === 'screen-home') {
+                    screenHistoryStack = ['screen-home'];
+                } else if (prevId !== screenId) {
+                    if (screenHistoryStack[screenHistoryStack.length - 1] !== screenId) {
+                        screenHistoryStack.push(screenId);
+                        pushGuardHistoryState(screenId);
+                    }
+                }
             }
             document.querySelectorAll('.screen').forEach(function(s) { s.classList.remove('active'); });
             var target = document.getElementById(screenId);
@@ -4250,7 +4457,7 @@
             });
 
             if (screenId === 'screen-reminders') { renderRemindersAndTasks(); checkRecurringHebrewRemindersForToday(); }
-            if (screenId === 'screen-settings') refreshNotificationSettingsUI();
+            if (screenId === 'screen-settings') { refreshNotificationSettingsUI(); refreshExitModeSettingsUI(); }
             if (screenId === 'screen-soldier-info') { renderHopalContactCard(); renderSoldierZmanimCard(); }
             if (screenId === 'screen-settings') { updateRoleBasedVisibility(); refreshDeviceDiagBox(); }
         }
@@ -4426,7 +4633,7 @@
                             '<input type="text" value="' + (q.reason || '').replace(/"/g, '&quot;') + '" oninput="kaveretQuestionsByCamp[currentCamp][' + idx + '].reason = this.value" placeholder="הסבר לליקוי בסעיף זה (חובה)..." class="w-full rounded-xl border border-red-300 bg-white p-2 text-xs font-bold text-slate-900">' +
                             '<label class="block w-full py-2 px-3 rounded-xl bg-white border-2 border-dashed border-red-400 text-red-800 font-black text-[11px] text-center cursor-pointer active:scale-95 transition">' +
                                 '📷 צלם תמונה מהמצלמה (חובה בלא תקין)' +
-                                '<input type="file" accept="image/*" capture="environment" onchange="handleKaveretLiveMedia(this, ' + idx + ')" class="hidden">' +
+                                '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleKaveretLiveMedia(this, ' + idx + ')" class="sr-only">' +
                             '</label>' +
                             (q.mediaName
                                 ? '<div class="text-[11px] font-black text-emerald-700">✔️ צולמה תמונה: ' + q.mediaName + '</div>'
@@ -4699,7 +4906,7 @@
                                             '<div class="flex items-center gap-1 shrink-0">' +
                                                 '<label class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 font-black text-[10px] cursor-pointer">' +
                                                     (item.photoData || item.mediaName ? '📷 החלף תמונה' : '📷 צלם מוצר (לא חובה)') +
-                                                    '<input type="file" accept="image/*" capture="environment" onchange="handleWarehouseItemPhoto(this, \'' + safeCat + '\', ' + idx + ')" class="hidden">' +
+                                                    '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleWarehouseItemPhoto(this, \'' + safeCat + '\', ' + idx + ')" class="sr-only">' +
                                                 '</label>' +
                                                 ((item.photoData || item.mediaName) ? '<button type="button" onclick="clearWarehouseItemPhoto(\'' + safeCat + '\', ' + idx + ')" class="px-1.5 py-1 rounded-lg bg-red-50 text-red-600 font-bold text-[10px]">✖</button>' : '') +
                                             '</div>' : '') +
@@ -4730,7 +4937,7 @@
                         '</div>' +
                         '<label class="block w-full py-2 px-2 rounded-xl bg-white border border-dashed border-sky-300 text-sky-900 font-bold text-[11px] text-center cursor-pointer">' +
                             '📷 צלם מוצר (לא חובה)' +
-                            '<input id="wh-add-photo" type="file" accept="image/*" capture="environment" class="hidden">' +
+                            '<input id="wh-add-photo" type="file" accept="image/*" capture="environment" onclick="this.value=null" class="sr-only">' +
                         '</label>' +
                         '<button type="button" onclick="addWarehouseInventoryItem()" class="w-full py-2.5 rounded-xl kfir-gradient text-white font-black text-xs shadow">הוסף פריט למלאי</button>' +
                     '</div>' +
@@ -5347,7 +5554,7 @@
                                             '</div>' +
                                             '<label class="block w-full py-1.5 px-2 rounded-lg bg-white border border-dashed border-emerald-400 text-emerald-900 font-black text-[10px] text-center cursor-pointer active:scale-95 transition">' +
                                                 (leg.mediaName ? '✔️ צולם (' + leg.name + '): ' + leg.mediaName : '📷 צלם תמונה מהמצלמה עבור ' + leg.name + ' (ללא גלריה)') +
-                                                '<input type="file" accept="image/*" capture="environment" onchange="handleLegumeLiveMedia(this, ' + li + ')" class="hidden">' +
+                                                '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleLegumeLiveMedia(this, ' + li + ')" class="sr-only">' +
                                             '</label>' +
                                         '</div>';
                                     }).join('') +
@@ -5373,7 +5580,7 @@
                                         var dMedia = st.deptMedia && st.deptMedia[dept] ? st.deptMedia[dept] : '';
                                         return '<label class="block w-full py-2 px-2.5 rounded-xl bg-emerald-50/60 border border-dashed ' + (dMedia ? 'border-emerald-500 text-emerald-900' : 'border-red-400 text-red-800') + ' font-black text-[10px] text-center cursor-pointer active:scale-95 transition">' +
                                             (dMedia ? '✔️ ' + dept + ': ' + dMedia : '📷 חובה לצלם מצלמה למחלקת ' + dept + ' (ללא גלריה)') +
-                                            '<input type="file" accept="image/*" capture="environment" onchange="handleTapashDeptLiveMedia(this, ' + idx + ', \'' + dept + '\')" class="hidden">' +
+                                            '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleTapashDeptLiveMedia(this, ' + idx + ', \'' + dept + '\')" class="sr-only">' +
                                         '</label>';
                                     }).join('') +
                                 '</div>' : '') +
@@ -5386,7 +5593,7 @@
                             '<div class="pt-1 space-y-1">' +
                                 '<label class="block w-full py-2.5 px-3 rounded-xl bg-white border-2 border-dashed border-emerald-400 text-emerald-900 font-black text-[11px] text-center cursor-pointer active:scale-95 transition">' +
                                     '📷 צלם תמונה מהמצלמה בלבד (ללא גלריה)' +
-                                    '<input type="file" accept="image/*" capture="environment" onchange="handleTapashLiveMedia(this, ' + idx + ')" class="hidden">' +
+                                    '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleTapashLiveMedia(this, ' + idx + ')" class="sr-only">' +
                                 '</label>' +
                                 (st.mediaName
                                     ? '<div class="text-[11px] font-black text-emerald-700">✔️ צולם מהמצלמה: ' + st.mediaName + '</div>'
@@ -5515,7 +5722,7 @@
                         '<div class="pt-1 space-y-1">' +
                             '<label class="block w-full py-2 px-3 rounded-xl bg-white border-2 border-dashed border-emerald-400 text-emerald-900 font-black text-[11px] text-center cursor-pointer active:scale-95 transition">' +
                                 '📷 צלם תמונה מהמצלמה (חובה בבוצע)' +
-                                '<input type="file" accept="image/*" capture="environment" onchange="handleFridayChecklistPhoto(this, ' + idx + ')" class="hidden">' +
+                                '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleFridayChecklistPhoto(this, ' + idx + ')" class="sr-only">' +
                             '</label>' +
                             (resp.mediaName
                                 ? '<div class="text-[11px] font-black text-emerald-700">✔️ צולמה תמונה: ' + resp.mediaName + '</div>'
@@ -5718,7 +5925,7 @@
                                                 '<input type="text" value="' + String(torahDraftReasons[b.id] || '').replace(/"/g, '&quot;') + '" oninput="setTorahDraftReason(\'' + b.id + '\', this.value)" placeholder="ציין סיבה מדוע הספר לא תקין (חובה)..." class="w-full rounded-lg border border-red-300 bg-white p-1.5 text-[11px] font-bold">' +
                                                 '<label class="block w-full py-2 px-2 rounded-lg bg-white border-2 border-dashed border-red-400 text-red-800 font-black text-[11px] text-center cursor-pointer active:scale-95 transition">' +
                                                     '📷 צלם תמונה מהמצלמה בלבד (ללא גלריה)' +
-                                                    '<input type="file" accept="image/*" capture="environment" onchange="handleTorahDraftLiveMedia(this, \'' + b.id + '\')" class="hidden">' +
+                                                    '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleTorahDraftLiveMedia(this, \'' + b.id + '\')" class="sr-only">' +
                                                 '</label>' +
                                                 (torahDraftMedia[b.id]
                                                     ? '<div class="text-[10px] font-black text-emerald-700">✔️ צולם מהמצלמה: ' + torahDraftMedia[b.id] + '</div>'
@@ -5788,10 +5995,16 @@
                         '</div>' +
                         (isInvalid ?
                         '<div class="pt-1 space-y-1.5">' +
-                            '<label class="block w-full py-2.5 px-3 rounded-xl bg-white border-2 border-dashed border-red-400 text-red-800 font-black text-[11px] text-center cursor-pointer active:scale-95 transition">' +
-                                '📷 צלם תמונה / סרטון מהמצלמה בלבד (חובה)' +
-                                '<input type="file" accept="image/*,video/*" capture="environment" onchange="handleKitchenetteLiveMedia(this, ' + i + ')" class="hidden">' +
-                            '</label>' +
+                            '<div class="grid grid-cols-3 gap-1.5">' +
+                                '<label class="col-span-2 block py-2.5 px-2 rounded-xl bg-white border-2 border-dashed border-red-400 text-red-800 font-black text-[11px] text-center cursor-pointer active:scale-95 transition">' +
+                                    '📷 צלם תמונה מהמצלמה (חובה)' +
+                                    '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleKitchenetteLiveMedia(this, ' + i + ')" class="sr-only">' +
+                                '</label>' +
+                                '<label class="block py-2.5 px-2 rounded-xl bg-white border-2 border-dashed border-red-300 text-red-700 font-black text-[11px] text-center cursor-pointer active:scale-95 transition">' +
+                                    '🎥 סרטון' +
+                                    '<input type="file" accept="video/*" capture="environment" onclick="this.value=null" onchange="handleKitchenetteLiveMedia(this, ' + i + ')" class="sr-only">' +
+                                '</label>' +
+                            '</div>' +
                             (st.mediaName
                                 ? '<div class="text-[11px] font-black text-emerald-700">✔️ צולם מהמצלמה: ' + st.mediaName + '</div>'
                                 : '<div class="text-[11px] font-bold text-red-700">⚠️ חובה לצלם הוכחה חיה מהמצלמה לפני שמירת הדוח</div>') +
@@ -6168,7 +6381,7 @@
                             '<div class="pt-1 space-y-1.5">' +
                                 '<label class="block w-full py-2.5 px-3 rounded-xl bg-white border-2 border-dashed border-red-400 text-red-800 font-black text-[11px] text-center cursor-pointer active:scale-95 transition">' +
                                     '📷 צלם תמונה מהמצלמה (חובה בסעיף לא תקין)' +
-                                    '<input type="file" accept="image/*" capture="environment" onchange="handleTreklinimLiveMedia(this, ' + i + ')" class="hidden">' +
+                                    '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleTreklinimLiveMedia(this, ' + i + ')" class="sr-only">' +
                                 '</label>' +
                                 (st.mediaName
                                     ? '<div class="text-[11px] font-black text-emerald-700">✔️ צולם מהמצלמה: ' + st.mediaName + '</div>'
@@ -6348,7 +6561,7 @@
                             '<input type="text" value="' + String(it.reason || '').replace(/"/g, '&quot;') + '" oninput="setEiruvItemReason(' + i + ', this.value)" placeholder="פרט מה לא תקין בעירוב (חובה)..." class="w-full rounded-lg border border-red-300 bg-white p-1.5 text-[11px] font-bold">' +
                             '<label class="block w-full py-2 px-2 rounded-lg bg-white border-2 border-dashed border-red-400 text-red-800 font-black text-[11px] text-center cursor-pointer">' +
                                 (it.mediaName ? ('✅ צולם מהמצלמה: ' + it.mediaName) : '📷 צלם תמונה מהמצלמה (חובה, ללא גלריה)') +
-                                '<input type="file" accept="image/*" capture="environment" onchange="handleEiruvItemMedia(this, ' + i + ')" class="hidden">' +
+                                '<input type="file" accept="image/*" capture="environment" onclick="this.value=null" onchange="handleEiruvItemMedia(this, ' + i + ')" class="sr-only">' +
                             '</label>' +
                           '</div>'
                         : '';
@@ -8090,10 +8303,14 @@
                 buildingNum: bNum,
                 location: locVal,
                 description: descVal,
+                mediaName: pendingBuildingFaultMediaName || '',
                 reporter: rep,
                 date: dStr,
                 resolved: false
             });
+            pendingBuildingFaultMediaName = '';
+            var bfSt = document.getElementById('bf-photo-status');
+            if (bfSt) { bfSt.textContent = ''; bfSt.classList.add('hidden'); }
             pushAlertsLog.unshift('🛠️ תקלת בינוי (' + (campNames[campVal] || campVal) + ' • ' + catVal + '): ' + locVal);
             var ab = document.getElementById('home-alerts-badge');
             if (ab) ab.textContent = String(pushAlertsLog.length + combinedCalendarEvents.length);
@@ -10126,6 +10343,14 @@
                 refreshDeviceDiagBox();
                 showToast('יש לאשר גישה למצלמה בהגדרות הדפדפן');
             });
+        }
+
+        if (typeof window !== 'undefined') {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initBackNavigation);
+            } else {
+                initBackNavigation();
+            }
         }
 
         (function registerPwaServiceWorker() {

@@ -1,4 +1,4 @@
-var CACHE_NAME = 'rabanut-kfir-v5-cache-2';
+var CACHE_NAME = 'rabanut-kfir-v5-cache-3';
 var ASSETS_TO_CACHE = [
   './',
   './index.html',
