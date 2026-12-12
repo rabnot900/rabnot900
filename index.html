@@ -1126,12 +1126,15 @@
                 <span>❯</span> חזרה למחנה
             </button>
             <div class="bg-white p-4 rounded-2xl card-shadow border border-blue-100 space-y-3">
-                <h3 class="font-extrabold text-base text-slate-800">מבחן כשרות שבועי למשגיחים</h3>
-                <div id="quiz-questions-container" class="space-y-4"></div>
-                <button type="button" onclick="gradeWeeklyQuiz()" class="w-full py-3 rounded-xl kfir-gradient text-white font-extrabold text-sm">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-extrabold text-base text-slate-800">מבחן כשרות שבועי למשגיחים</h3>
+                    <span id="quiz-version-badge" class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-black">מבחן #1</span>
+                </div>
+                <div id="quiz-result-box" class="hidden rounded-2xl border p-4 space-y-2.5 shadow-sm"></div>
+                <div id="quiz-questions-container" class="space-y-3.5"></div>
+                <button id="quiz-submit-btn" type="button" onclick="gradeWeeklyQuiz()" class="w-full py-3.5 rounded-xl kfir-gradient text-white font-extrabold text-sm shadow-lg active:scale-95 transition">
                     הגש מבחן וקבל ציון
                 </button>
-                <div id="quiz-result-box" class="hidden p-3 rounded-xl bg-blue-50 border border-blue-200 text-center font-extrabold text-sm text-blue-900"></div>
             </div>
         </section>
 
@@ -2014,7 +2017,7 @@
                             <span>⬅️</span>
                             <span>כפתור "חזור" ויציאה מהאפליקציה</span>
                         </div>
-                        <span id="settings-exit-mode-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-900">לחיצה כפולה</span>
+                        <span id="settings-exit-mode-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-900">שאל האם לצאת</span>
                     </div>
                     <p class="text-[11px] text-blue-900 font-bold">כפתור חזור מחזיר אותך למסך הקודם במקום לצאת. בחר מה יקרה בלחיצה על חזור מהמסך הראשי:</p>
                     <div class="grid grid-cols-2 gap-1.5">
@@ -2556,6 +2559,8 @@
                     if (Array.isArray(parsed.commanderTasks)) commanderTasks = parsed.commanderTasks;
                     ensureDefaultCommanderTasks();
                     if (Array.isArray(parsed.personalReminders)) personalReminders = parsed.personalReminders;
+            if (typeof parsed.weeklyQuizVersion === 'number' && parsed.weeklyQuizVersion >= 1) weeklyQuizVersion = parsed.weeklyQuizVersion;
+            if (parsed.weeklyQuizCompletionByUser && typeof parsed.weeklyQuizCompletionByUser === 'object') weeklyQuizCompletionByUser = parsed.weeklyQuizCompletionByUser;
                     if (parsed.preInspectionPrepByCamp && typeof parsed.preInspectionPrepByCamp === 'object') {
                         ['peles', 'bekaot'].forEach(function(c) {
                             if (Array.isArray(parsed.preInspectionPrepByCamp[c])) preInspectionPrepByCamp[c] = parsed.preInspectionPrepByCamp[c];
@@ -2688,7 +2693,9 @@
                 systemArchiveLog: systemArchiveLog,
                 commanderTasks: commanderTasks,
                 dismissedDefaultTaskIds: dismissedDefaultTaskIds,
-                personalReminders: personalReminders
+                personalReminders: personalReminders,
+                weeklyQuizVersion: weeklyQuizVersion,
+                weeklyQuizCompletionByUser: weeklyQuizCompletionByUser
             };
         }
 
@@ -3250,6 +3257,8 @@
             }
         ];
         var activeQuizShuffled = [];
+        var weeklyQuizVersion = 1;
+        var weeklyQuizCompletionByUser = {};
 
         var personalReminders = [];
         var hopalContact = { name: 'שמחה', phone: '050-8540442' };
@@ -4301,15 +4310,18 @@
             }
         }
 
+        var historyPushDepth = 0;
+        var userActivationGuardDone = false;
+
         function getAppExitMode() {
             try {
                 var v = localStorage.getItem(APP_EXIT_MODE_KEY);
-                return (v === 'confirm') ? 'confirm' : 'double';
-            } catch (e) { return 'double'; }
+                return (v === 'double') ? 'double' : 'confirm';
+            } catch (e) { return 'confirm'; }
         }
 
         function setAppExitMode(mode) {
-            var m = (mode === 'confirm') ? 'confirm' : 'double';
+            var m = (mode === 'double') ? 'double' : 'confirm';
             try { localStorage.setItem(APP_EXIT_MODE_KEY, m); } catch (e) {}
             refreshExitModeSettingsUI();
             showToast(m === 'confirm' ? 'הוגדר: שאל "האם לצאת?"' : 'הוגדר: לחיצה כפולה ליציאה');
@@ -4331,20 +4343,48 @@
             }
         }
 
-        function confirmAppExit() {
+        function exitAppImmediately() {
             exitConfirmAllowed = true;
             closeModal('exit-confirm-modal');
-            try { history.go(-2); } catch (e) {
-                try { window.close(); } catch (e2) {}
+            try {
+                if (typeof document !== 'undefined' && document.body) {
+                    document.body.style.opacity = '0.01';
+                }
+            } catch (e) {}
+            try { window.close(); } catch (e2) {}
+            var steps = (typeof history !== 'undefined' && history.length > 1) ? history.length : (historyPushDepth + 1);
+            try {
+                if (typeof history !== 'undefined' && history.go) {
+                    history.go(-steps);
+                }
+            } catch (e3) {
+                try { history.back(); } catch (e4) {}
             }
+        }
+
+        function confirmAppExit() {
+            exitAppImmediately();
         }
 
         function pushGuardHistoryState(screenName) {
             try {
                 if (typeof history !== 'undefined' && history.pushState) {
-                    history.pushState({ rabanutGuard: true, screen: screenName || currentScreenId }, '');
+                    if (historyPushDepth >= 1 && history.state && history.state.rabanutGuard) {
+                        history.replaceState({ rabanutGuard: true, screen: screenName || currentScreenId }, '');
+                    } else {
+                        history.pushState({ rabanutGuard: true, screen: screenName || currentScreenId }, '');
+                        historyPushDepth++;
+                    }
                 }
             } catch (e) {}
+        }
+
+        function ensureUserActivatedGuard() {
+            if (userActivationGuardDone) return;
+            userActivationGuardDone = true;
+            if (historyPushDepth < 1) {
+                pushGuardHistoryState(currentScreenId);
+            }
         }
 
         function initBackNavigation() {
@@ -4352,10 +4392,18 @@
             try {
                 history.replaceState({ rabanutBase: true, screen: 'screen-home' }, '');
                 history.pushState({ rabanutGuard: true, screen: 'screen-home' }, '');
+                historyPushDepth = 1;
             } catch (e) {}
+
+            ['pointerdown', 'touchstart', 'click'].forEach(function(evName) {
+                if (typeof document !== 'undefined' && document.addEventListener) {
+                    document.addEventListener(evName, ensureUserActivatedGuard, { once: true, passive: true });
+                }
+            });
 
             window.addEventListener('popstate', function() {
                 if (exitConfirmAllowed) return;
+                if (historyPushDepth > 0) historyPushDepth--;
 
                 var exitModal = document.getElementById('exit-confirm-modal');
                 if (exitModal && !exitModal.classList.contains('hidden')) {
@@ -4364,7 +4412,7 @@
                     return;
                 }
 
-                // Close any open modal first
+                // Close any open modal first (except login-gate)
                 var openModals = Array.prototype.slice.call(document.querySelectorAll('.fixed.inset-0')).filter(function(el) {
                     return el.id !== 'login-gate' && el.id !== 'toast-box' && el.id !== 'exit-confirm-modal' && !el.classList.contains('hidden');
                 });
@@ -4375,7 +4423,9 @@
                 }
 
                 // Navigate back within app screens
-                if (currentScreenId && currentScreenId !== 'screen-home') {
+                var loginGate = document.getElementById('login-gate');
+                var isLoginOpen = loginGate && !loginGate.classList.contains('hidden');
+                if (!isLoginOpen && currentScreenId && currentScreenId !== 'screen-home') {
                     if (screenHistoryStack.length > 0 && screenHistoryStack[screenHistoryStack.length - 1] === currentScreenId) {
                         screenHistoryStack.pop();
                     }
@@ -4387,24 +4437,23 @@
                     if (prevScreen === 'screen-home') {
                         updateHomeScores();
                         updatePendingBannersForUser();
-                        pushGuardHistoryState('screen-home');
                     }
+                    pushGuardHistoryState(prevScreen);
                     return;
                 }
 
-                // Already on screen-home: apply user exit mode
+                // Already on screen-home (or login-gate): apply user exit mode
                 var mode = getAppExitMode();
                 if (mode === 'confirm') {
-                    pushGuardHistoryState('screen-home');
+                    pushGuardHistoryState(currentScreenId || 'screen-home');
                     if (exitModal) exitModal.classList.remove('hidden');
                 } else {
                     var now = Date.now();
                     if (now - lastBackPressAt < 2200) {
-                        exitConfirmAllowed = true;
-                        try { history.back(); } catch (e) {}
+                        exitAppImmediately();
                     } else {
                         lastBackPressAt = now;
-                        pushGuardHistoryState('screen-home');
+                        pushGuardHistoryState(currentScreenId || 'screen-home');
                         showToast('לחץ שוב "אחורה" ליציאה מהאפליקציה');
                     }
                 }
@@ -5339,34 +5388,106 @@
             showToast('חתימת מנעולים (' + locks + ') נשמרה בהצלחה!');
         }
 
-        // מבחן כשרות שבועי עם ערבוב אקראי של מיקום התשובה הנכונה
+        // מבחן כשרות שבועי עם ערבוב אקראי, נעילת תשובות נכונות ותצוגת תוצאות משופרת
+        function getCurrentQuizUserKey() {
+            return (currentUser && currentUser.id) ? String(currentUser.id) : 'guest';
+        }
+
+        function isCurrentUserQuizLocked() {
+            var uid = getCurrentQuizUserKey();
+            var rec = weeklyQuizCompletionByUser && weeklyQuizCompletionByUser[uid];
+            return Boolean(rec && Number(rec.version) === Number(weeklyQuizVersion) && Number(rec.score) === 100);
+        }
+
+        function renderQuizResultBanner(score, correctCount, totalCount, isLocked) {
+            var resBox = document.getElementById('quiz-result-box');
+            if (!resBox) return;
+            var wrongCount = Math.max(0, totalCount - correctCount);
+            var pct = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+            var tone = pct === 100
+                ? { wrap: 'bg-emerald-50 border-emerald-300 text-emerald-950', bar: 'bg-emerald-600', badge: 'bg-emerald-600 text-white', icon: '🏆', title: 'מצוין! עברת את המבחן ב-100%' }
+                : (pct >= 60
+                    ? { wrap: 'bg-amber-50 border-amber-300 text-amber-950', bar: 'bg-amber-500', badge: 'bg-amber-600 text-white', icon: '📝', title: 'כמעט מושלם! תקן את השאלות שסומנו באדום' }
+                    : { wrap: 'bg-rose-50 border-rose-300 text-rose-950', bar: 'bg-rose-600', badge: 'bg-rose-600 text-white', icon: '⚠️', title: 'יש תשובות שגויות — תקן אותן ונסה שוב' });
+
+            resBox.className = 'rounded-2xl border p-4 space-y-2.5 shadow-sm ' + tone.wrap;
+            resBox.innerHTML =
+                '<div class="flex items-center justify-between gap-2">' +
+                    '<div class="flex items-center gap-2">' +
+                        '<span class="text-2xl">' + tone.icon + '</span>' +
+                        '<div>' +
+                            '<div class="font-black text-sm leading-tight">' + tone.title + '</div>' +
+                            '<div class="text-[11px] font-bold opacity-80">' +
+                                (isLocked ? '🔒 התשובות נעולות עד לפרסום מבחן חדש' : 'התשובות הנכונות ננעלו; ניתן לתקן שגיאות') +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="px-3 py-1.5 rounded-2xl font-black text-lg shrink-0 shadow-sm ' + tone.badge + '">' + pct + '%</div>' +
+                '</div>' +
+                '<div class="w-full h-2.5 rounded-full bg-white/80 overflow-hidden border border-black/10">' +
+                    '<div class="h-full transition-all duration-500 ' + tone.bar + '" style="width:' + pct + '%"></div>' +
+                '</div>' +
+                '<div class="grid grid-cols-2 gap-2 text-center text-xs font-black">' +
+                    '<div class="p-2 rounded-xl bg-white/85 border border-emerald-200 text-emerald-900">✔️ נענו נכון: ' + correctCount + ' מתוך ' + totalCount + '</div>' +
+                    '<div class="p-2 rounded-xl bg-white/85 border border-rose-200 text-rose-900">❌ שגויות: ' + wrongCount + '</div>' +
+                '</div>';
+            resBox.classList.remove('hidden');
+        }
+
+        function updateQuizSubmitButtonState(isLocked) {
+            var btn = document.getElementById('quiz-submit-btn');
+            if (!btn) return;
+            if (isLocked) {
+                btn.disabled = true;
+                btn.className = 'w-full py-3.5 rounded-xl bg-emerald-700 text-white font-black text-sm opacity-90 cursor-not-allowed';
+                btn.textContent = '🔒 המבחן הושלם (100%) — נעול עד למבחן חדש';
+            } else {
+                btn.disabled = false;
+                btn.className = 'w-full py-3.5 rounded-xl kfir-gradient text-white font-extrabold text-sm shadow-lg active:scale-95 transition';
+                btn.textContent = 'הגש מבחן וקבל ציון';
+            }
+        }
+
         function openWeeklyQuizScreen() {
             var cont = document.getElementById('quiz-questions-container');
             var resBox = document.getElementById('quiz-result-box');
-            if (resBox) resBox.classList.add('hidden');
+            var verBadge = document.getElementById('quiz-version-badge');
+            if (verBadge) verBadge.textContent = 'מבחן #' + weeklyQuizVersion;
 
-            activeQuizShuffled = weeklyQuizQuestions.map(function(q) {
-                var indexed = q.options.map(function(opt, idx) {
-                    return { text: opt, isCorrect: idx === q.correct };
+            var lockedAll = isCurrentUserQuizLocked();
+            if (lockedAll) {
+                activeQuizShuffled = weeklyQuizQuestions.map(function(q) {
+                    return { q: q.q, options: q.options.slice(), correct: q.correct, lockedCorrect: true };
                 });
-                for (var i = indexed.length - 1; i > 0; i--) {
-                    var j = Math.floor(Math.random() * (i + 1));
-                    var tmp = indexed[i];
-                    indexed[i] = indexed[j];
-                    indexed[j] = tmp;
-                }
-                var newCorrectIdx = indexed.findIndex(function(it) { return it.isCorrect; });
-                return { q: q.q, options: indexed.map(function(it) { return it.text; }), correct: newCorrectIdx };
-            });
+            } else {
+                activeQuizShuffled = weeklyQuizQuestions.map(function(q) {
+                    var indexed = q.options.map(function(opt, idx) {
+                        return { text: opt, isCorrect: idx === q.correct };
+                    });
+                    for (var i = indexed.length - 1; i > 0; i--) {
+                        var j = Math.floor(Math.random() * (i + 1));
+                        var tmp = indexed[i];
+                        indexed[i] = indexed[j];
+                        indexed[j] = tmp;
+                    }
+                    var newCorrectIdx = indexed.findIndex(function(it) { return it.isCorrect; });
+                    return { q: q.q, options: indexed.map(function(it) { return it.text; }), correct: newCorrectIdx, lockedCorrect: false };
+                });
+            }
 
             if (cont) {
                 cont.innerHTML = activeQuizShuffled.map(function(q, qi) {
-                    return '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">' +
-                        '<div class="font-black text-xs text-slate-800">' + (qi + 1) + '. ' + q.q + '</div>' +
+                    var qLocked = lockedAll || Boolean(q.lockedCorrect);
+                    return '<div id="quiz-card-' + qi + '" class="p-3 rounded-2xl border space-y-2 ' + (qLocked ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50 border-slate-200') + '">' +
+                        '<div class="flex items-start justify-between gap-2">' +
+                            '<div class="font-black text-xs text-slate-800">' + (qi + 1) + '. ' + q.q + '</div>' +
+                            '<span id="quiz-q-badge-' + qi + '" class="' + (qLocked ? '' : 'hidden ') + 'px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black shrink-0">✔️ נעול</span>' +
+                        '</div>' +
                         '<div class="space-y-1.5">' +
                             q.options.map(function(opt, oi) {
-                                return '<label class="flex items-center gap-2 p-2 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer">' +
-                                    '<input type="radio" name="quiz-q-' + qi + '" value="' + oi + '" class="accent-blue-800">' +
+                                var isChecked = qLocked && oi === q.correct;
+                                return '<label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border ' + (isChecked ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200') + ' text-xs font-bold ' + (qLocked ? 'cursor-not-allowed opacity-90' : 'cursor-pointer') + '">' +
+                                    '<input type="radio" name="quiz-q-' + qi + '" value="' + oi + '"' + (isChecked ? ' checked' : '') + (qLocked ? ' disabled' : '') + ' class="accent-blue-800">' +
                                     '<span>' + opt + '</span>' +
                                 '</label>';
                             }).join('') +
@@ -5374,28 +5495,79 @@
                     '</div>';
                 }).join('');
             }
+
+            if (lockedAll) {
+                renderQuizResultBanner(100, activeQuizShuffled.length, activeQuizShuffled.length, true);
+            } else if (resBox) {
+                resBox.classList.add('hidden');
+            }
+            updateQuizSubmitButtonState(lockedAll);
             showScreen('screen-weekly-quiz');
         }
 
         function gradeWeeklyQuiz() {
+            if (isCurrentUserQuizLocked()) {
+                showToast('המבחן כבר הושלם ונעול עד למבחן חדש');
+                return;
+            }
             var list = activeQuizShuffled.length ? activeQuizShuffled : weeklyQuizQuestions;
             var correctCount = 0;
             list.forEach(function(q, qi) {
                 var sel = document.querySelector('input[name="quiz-q-' + qi + '"]:checked');
-                if (sel && parseInt(sel.value, 10) === q.correct) correctCount++;
+                var isRight = Boolean(sel && parseInt(sel.value, 10) === q.correct);
+                var card = document.getElementById('quiz-card-' + qi);
+                var badge = document.getElementById('quiz-q-badge-' + qi);
+                var radios = document.querySelectorAll('input[name="quiz-q-' + qi + '"]');
+
+                if (isRight) {
+                    correctCount++;
+                    q.lockedCorrect = true;
+                    if (card) card.className = 'p-3 rounded-2xl border space-y-2 bg-emerald-50/70 border-emerald-300';
+                    if (badge) {
+                        badge.className = 'px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black shrink-0';
+                        badge.textContent = '✔️ נכון (נעול)';
+                    }
+                    radios.forEach(function(r) { r.disabled = true; });
+                } else {
+                    if (card) card.className = 'p-3 rounded-2xl border space-y-2 bg-rose-50/70 border-rose-300';
+                    if (badge) {
+                        badge.className = 'px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shrink-0';
+                        badge.textContent = '❌ שגוי';
+                    }
+                    radios.forEach(function(r) { r.disabled = false; });
+                }
             });
-            var score = Math.round((correctCount / list.length) * 100);
-            var resBox = document.getElementById('quiz-result-box');
-            if (resBox) {
-                resBox.textContent = 'ציונך במבחן השבועי: ' + score + '% (' + correctCount + '/' + list.length + ')';
-                resBox.classList.remove('hidden');
+
+            var score = list.length > 0 ? Math.round((correctCount / list.length) * 100) : 0;
+            var isPerfect = score === 100;
+            if (isPerfect) {
+                var uid = getCurrentQuizUserKey();
+                weeklyQuizCompletionByUser[uid] = {
+                    version: weeklyQuizVersion,
+                    score: 100,
+                    correctCount: correctCount,
+                    total: list.length,
+                    date: new Date().toLocaleDateString('he-IL')
+                };
+                saveStateSafely();
             }
-            triggerCelebration({
-                mode: score === 100 ? 'grand' : 'quiz',
-                message: score === 100
-                    ? '🏆 100% במבחן המשגיחים! יד ביד למצוינות! 🎆'
-                    : ('🤝 כל הכבוד על המענה במבחן! ציון: ' + score + '% 🎆')
-            });
+
+            renderQuizResultBanner(score, correctCount, list.length, isPerfect);
+            updateQuizSubmitButtonState(isPerfect);
+
+            var resBox = document.getElementById('quiz-result-box');
+            if (resBox && typeof resBox.scrollIntoView === 'function') {
+                try { resBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+            }
+
+            if (isPerfect) {
+                triggerCelebration({
+                    mode: 'grand',
+                    message: '🏆 100% במבחן המשגיחים! התשובות ננעלו עד למבחן הבא! 🎆'
+                });
+            } else {
+                showToast('ציון: ' + score + '% — תקן את השאלות המסומנות באדום ונסה שוב');
+            }
         }
 
         // --- טפ"ש משגיחים: סעיף 1 (קטניות עם עריכה + תמונה חיה לכל קטניה) + סעיף 2 (חובה תמונה חיה לכל מחלקה) ---
@@ -7442,7 +7614,10 @@
                             '<option value="1">התשובה הנכונה: ב\' (ימוקסס אוטומטית)</option>' +
                             '<option value="2">התשובה הנכונה: ג\' (ימוקסס אוטומטית)</option>' +
                         '</select>' +
-                        '<button type="button" onclick="addWeeklyQuizQuestion()" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">הוסף שאלה למבחן השבועי</button>' +
+                        '<div class="grid grid-cols-2 gap-1.5">' +
+                            '<button type="button" onclick="addWeeklyQuizQuestion()" class="py-2.5 px-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">➕ הוסף שאלה (ויפתח מבחן)</button>' +
+                            '<button type="button" onclick="publishNewWeeklyQuiz()" class="py-2.5 px-2 rounded-xl bg-blue-800 text-white font-black text-xs">🔄 פרסם מבחן חדש לכולם</button>' +
+                        '</div>' +
                     '</div>' +
                     '<div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">' +
                         '<div class="flex items-center justify-between">' +
@@ -9056,6 +9231,14 @@
             openCommanderSub('cmd-friday-checklist', true);
         }
 
+        function publishNewWeeklyQuiz() {
+            weeklyQuizVersion = Number(weeklyQuizVersion || 1) + 1;
+            weeklyQuizCompletionByUser = {};
+            saveStateSafely();
+            showToast('פורסם מבחן שבועי חדש (#' + weeklyQuizVersion + ') — נפתח למענה לכל המשגיחים!');
+            openCommanderSub('cmd-shabbat-quiz', true);
+        }
+
         function addWeeklyQuizQuestion() {
             var q = document.getElementById('new-q-text').value.trim();
             var o0 = document.getElementById('new-q-o0').value.trim();
@@ -9065,7 +9248,10 @@
             var corr = corrEl ? (parseInt(corrEl.value, 10) || 0) : 0;
             if (!q || !o0 || !o1 || !o2) return showToast('מלא שאלה ו-3 תשובות');
             weeklyQuizQuestions.push({ q: q, options: [o0, o1, o2], correct: corr });
-            showToast('שאלה חדשה נוספה למבחן השבועי (תמוקסס אוטומטית)!');
+            weeklyQuizVersion = Number(weeklyQuizVersion || 1) + 1;
+            weeklyQuizCompletionByUser = {};
+            saveStateSafely();
+            showToast('שאלה נוספה ונפתח מבחן שבועי #' + weeklyQuizVersion + '!');
             openCommanderSub('cmd-shabbat-quiz', true);
         }
 
