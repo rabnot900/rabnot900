@@ -2386,14 +2386,11 @@
     <div id="exit-confirm-modal" class="hidden fixed inset-0 z-[9500] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-xs rounded-3xl shadow-2xl overflow-hidden border border-blue-200 p-5 space-y-4 text-center">
             <div class="w-12 h-12 rounded-2xl kfir-gradient text-amber-300 flex items-center justify-center text-2xl mx-auto shadow">🚪</div>
-            <div class="space-y-1">
-                <h3 class="font-black text-base text-slate-900">יציאה מהאפליקציה</h3>
-                <p class="text-xs font-bold text-slate-600">האם לצאת מאפליקציית רבנות בא"ח כפיר?</p>
+            <div class="space-y-1.5">
+                <h3 class="font-black text-base text-slate-900">האם לצאת מהאפליקציה?</h3>
+                <p class="text-xs font-bold text-slate-600">לחץ שוב על כפתור <span class="text-blue-800 font-black">"חזור"</span> בטלפון כדי לצאת מיד.</p>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="cancelAppExit()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">הישאר</button>
-                <button type="button" onclick="confirmAppExit()" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow">כן, צא</button>
-            </div>
+            <button type="button" onclick="cancelAppExit()" class="w-full py-3 rounded-xl kfir-gradient text-white font-black text-xs shadow active:scale-95 transition">הישאר באפליקציה</button>
         </div>
     </div>
 
@@ -4313,11 +4310,13 @@
         var historyPushDepth = 0;
         var userActivationGuardDone = false;
 
+        var doubleBackResetTimer = null;
+
         function getAppExitMode() {
             try {
                 var v = localStorage.getItem(APP_EXIT_MODE_KEY);
-                return (v === 'double') ? 'double' : 'confirm';
-            } catch (e) { return 'confirm'; }
+                return (v === 'confirm') ? 'confirm' : 'double';
+            } catch (e) { return 'double'; }
         }
 
         function setAppExitMode(mode) {
@@ -4442,19 +4441,23 @@
                     return;
                 }
 
-                // Already on screen-home (or login-gate): apply user exit mode (browser is at index 0)
+                // Already on screen-home (or login-gate): browser is now at index 0 so next native back press closes TWA in 0ms!
                 var mode = getAppExitMode();
                 if (mode === 'confirm') {
                     if (exitModal) exitModal.classList.remove('hidden');
                 } else {
-                    var now = Date.now();
-                    if (now - lastBackPressAt < 2200) {
-                        exitAppImmediately();
-                    } else {
-                        lastBackPressAt = now;
-                        pushGuardHistoryState(currentScreenId || 'screen-home');
-                        showToast('לחץ שוב "אחורה" ליציאה מהאפליקציה');
+                    if (doubleBackResetTimer) {
+                        clearTimeout(doubleBackResetTimer);
+                        doubleBackResetTimer = null;
                     }
+                    lastBackPressAt = Date.now();
+                    showToast('לחץ שוב "אחורה" ליציאה מהאפליקציה');
+                    doubleBackResetTimer = setTimeout(function() {
+                        doubleBackResetTimer = null;
+                        if (historyPushDepth === 0 && !exitConfirmAllowed) {
+                            pushGuardHistoryState(currentScreenId || 'screen-home');
+                        }
+                    }, 2200);
                 }
             });
         }
