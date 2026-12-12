@@ -2391,7 +2391,7 @@
                 <p class="text-xs font-bold text-slate-600">האם לצאת מאפליקציית רבנות בא"ח כפיר?</p>
             </div>
             <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="closeModal('exit-confirm-modal')" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">הישאר</button>
+                <button type="button" onclick="cancelAppExit()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">הישאר</button>
                 <button type="button" onclick="confirmAppExit()" class="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs shadow">כן, צא</button>
             </div>
         </div>
@@ -4346,20 +4346,17 @@
         function exitAppImmediately() {
             exitConfirmAllowed = true;
             closeModal('exit-confirm-modal');
+            try { window.close(); } catch (e) {}
             try {
-                if (typeof document !== 'undefined' && document.body) {
-                    document.body.style.opacity = '0.01';
+                if (typeof history !== 'undefined' && history.back) {
+                    history.back();
                 }
-            } catch (e) {}
-            try { window.close(); } catch (e2) {}
-            var steps = (typeof history !== 'undefined' && history.length > 1) ? history.length : (historyPushDepth + 1);
-            try {
-                if (typeof history !== 'undefined' && history.go) {
-                    history.go(-steps);
-                }
-            } catch (e3) {
-                try { history.back(); } catch (e4) {}
-            }
+            } catch (e2) {}
+        }
+
+        function cancelAppExit() {
+            closeModal('exit-confirm-modal');
+            pushGuardHistoryState(currentScreenId || 'screen-home');
         }
 
         function confirmAppExit() {
@@ -4442,10 +4439,9 @@
                     return;
                 }
 
-                // Already on screen-home (or login-gate): apply user exit mode
+                // Already on screen-home (or login-gate): apply user exit mode (browser is at index 0)
                 var mode = getAppExitMode();
                 if (mode === 'confirm') {
-                    pushGuardHistoryState(currentScreenId || 'screen-home');
                     if (exitModal) exitModal.classList.remove('hidden');
                 } else {
                     var now = Date.now();
@@ -4473,8 +4469,8 @@
                 } else if (prevId !== screenId) {
                     if (screenHistoryStack[screenHistoryStack.length - 1] !== screenId) {
                         screenHistoryStack.push(screenId);
-                        pushGuardHistoryState(screenId);
                     }
+                    pushGuardHistoryState(screenId);
                 }
             }
             document.querySelectorAll('.screen').forEach(function(s) { s.classList.remove('active'); });
