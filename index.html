@@ -4345,13 +4345,16 @@
 
         function exitAppImmediately() {
             exitConfirmAllowed = true;
-            closeModal('exit-confirm-modal');
-            try { window.close(); } catch (e) {}
             try {
-                if (typeof history !== 'undefined' && history.back) {
-                    history.back();
+                if (typeof history !== 'undefined') {
+                    if (history.state && history.state.rabanutGuard && history.go) {
+                        history.go(-2);
+                    } else if (history.back) {
+                        history.back();
+                    }
                 }
-            } catch (e2) {}
+            } catch (e) {}
+            try { window.close(); } catch (e2) {}
         }
 
         function cancelAppExit() {
